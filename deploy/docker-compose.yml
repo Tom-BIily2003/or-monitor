@@ -1,0 +1,33 @@
+networks:
+  monitor_net:
+    ipam:
+      config:
+        - subnet: 172.31.88.0/24
+
+services:
+  openresty:
+    image: openresty/openresty:alpine
+    networks: [monitor_net]
+    ports:
+      - "8088:80"
+    volumes:
+      - ./openresty/00-monitor.conf:/etc/nginx/conf.d/00-monitor.conf:ro
+  monitor:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    restart: always
+    networks:
+      monitor_net:
+        ipv4_address: 172.31.88.10
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - monitor-data:/data
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+volumes:
+  monitor-data:
