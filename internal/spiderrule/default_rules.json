@@ -1,0 +1,12 @@
+[
+  {"name": "baidu",     "ua": "Baiduspider",       "rdns_suffix": [".baidu.com", ".baidu.jp"]},
+  {"name": "google",    "ua": "Googlebot|Google-InspectionTool", "rdns_suffix": [".googlebot.com", ".google.com"]},
+  {"name": "bing",      "ua": "bingbot|BingPreview","rdns_suffix": [".search.msn.com"]},
+  {"name": "sogou",     "ua": "Sogou.{0,20}spider", "rdns_suffix": [".sogou.com"]},
+  {"name": "so360",     "ua": "360Spider|HaosouSpider", "rdns_suffix": [".360.cn", ".so.com"]},
+  {"name": "bytedance", "ua": "Bytespider",         "rdns_suffix": [".bytedance.com", ".toutiao.com"]},
+  {"name": "yandex",    "ua": "YandexBot",          "rdns_suffix": [".yandex.com", ".yandex.net", ".yandex.ru"]},
+  {"name": "duckduck",  "ua": "DuckDuckBot",        "rdns_suffix": [".duckduckgo.com"]},
+  {"name": "yahoo",     "ua": "Slurp",              "rdns_suffix": [".crawl.yahoo.net"]},
+  {"name": "applebot",  "ua": "Applebot",           "rdns_suffix": [".applebot.apple.com"]}
+]
