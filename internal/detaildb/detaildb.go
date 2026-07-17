@@ -18,6 +18,8 @@ type Row struct {
 	Status      int
 	TakeMs      int
 	Device      int
+	Browser     string
+	OS          string
 	SpiderState int
 	SpiderID    int
 	SentBytes   int64
@@ -174,7 +176,11 @@ func (d *DB) Write(rows []Row) error {
 		}
 		uriID, _ := d.dictID(tx, "dict_uri", d.uri, r.URI)
 		refID, _ := d.dictID(tx, "dict_referer", d.ref, r.Referer)
-		uaID, _ := d.dictID(tx, "dict_ua", d.ua, r.UA)
+		uaID, e2 := d.uaDictID(tx, r.UA, r.Browser, r.OS, r.Device)
+		if e2 != nil {
+			tx.Rollback()
+			return e2
+		}
 		https := 0
 		if r.IsHTTPS {
 			https = 1

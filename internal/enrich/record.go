@@ -29,6 +29,8 @@ type Record struct {
 	RecvBytes   int64
 	IsHTTPS     bool
 	Device      int
+	Browser     string
+	OS          string
 	SpiderState int
 	SpiderID    int
 	RegionID    int64
@@ -89,6 +91,7 @@ func (e *Enricher) Enrich(le logentry.Entry) Record {
 	// 3. UA / device
 	ua := uaparse.Parse(le.UA)
 	rec.Device = ua.Device
+	rec.Browser, rec.OS = ua.Browser, ua.OS
 	// 4. spider
 	if rule, ok := e.d.Rules.Match(le.UA); ok {
 		rec.Device = uaparse.DeviceBot // 命中规则恒置 bot

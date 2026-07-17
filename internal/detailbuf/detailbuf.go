@@ -41,6 +41,7 @@ func toRow(r enrich.Record) detaildb.Row {
 	return detaildb.Row{
 		TS: r.TSms / 1000, IP: r.RealIP, URI: r.URI, Referer: r.Referer, UA: r.UA,
 		Method: r.Method, Status: r.Status, TakeMs: r.TakeMs, Device: r.Device,
+		Browser: r.Browser, OS: r.OS,
 		SpiderState: r.SpiderState, SpiderID: r.SpiderID,
 		SentBytes: r.SentBytes, RecvBytes: r.RecvBytes, IsHTTPS: r.IsHTTPS,
 		SessionID: r.SessionID, RegionID: r.RegionID,
