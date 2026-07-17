@@ -5,6 +5,7 @@ import (
 	"sync"
 
 	_ "modernc.org/sqlite"
+	"or-monitor/internal/storage"
 )
 
 type Row struct {
@@ -96,8 +97,35 @@ func Open(path string, limits DictLimits) (*DB, error) {
 	}, nil
 }
 
-// DB 暴露底层 *sql.DB 供同包扩展（Task 15 的 DayCategoryCounts）使用。
+// DB 暴露底层 *sql.DB 供同包扩展使用。
 func (d *DB) conn() *sql.DB { return d.db }
+
+// DayCategoryCounts 按 spec 口径从 access_log 聚合 [day0,day1) 区间，供日终重建。
+func (d *DB) DayCategoryCounts(day0, day1 int64, slowMs int) (storage.DailyCounts, error) {
+	var c storage.DailyCounts
+	err := d.db.QueryRow(`SELECT
+	 count(*),
+	 COALESCE(sum(CASE WHEN spider_state=0 AND device!=3 THEN 1 ELSE 0 END),0),
+	 COALESCE(sum(CASE WHEN spider_state=1 THEN 1 ELSE 0 END),0),
+	 COALESCE(sum(CASE WHEN spider_state=3 THEN 1 ELSE 0 END),0),
+	 COALESCE(sum(CASE WHEN device=3 AND spider_state IN (0,2) THEN 1 ELSE 0 END),0),
+	 COALESCE(sum(sent_bytes),0),COALESCE(sum(recv_bytes),0),
+	 COALESCE(sum(CASE WHEN take_ms>=? THEN 1 ELSE 0 END),0),
+	 COALESCE(CAST(avg(take_ms) AS INTEGER),0),
+	 COALESCE(sum(CASE WHEN status>=200 AND status<300 THEN 1 ELSE 0 END),0),
+	 COALESCE(sum(CASE WHEN status>=300 AND status<400 THEN 1 ELSE 0 END),0),
+	 COALESCE(sum(CASE WHEN status=404 THEN 1 ELSE 0 END),0),
+	 COALESCE(sum(CASE WHEN status>=400 AND status<500 THEN 1 ELSE 0 END),0),
+	 COALESCE(sum(CASE WHEN status=499 THEN 1 ELSE 0 END),0),
+	 COALESCE(sum(CASE WHEN status=500 THEN 1 ELSE 0 END),0),
+	 COALESCE(sum(CASE WHEN status=502 THEN 1 ELSE 0 END),0),
+	 COALESCE(sum(CASE WHEN status>=500 AND status<600 AND status!=500 AND status!=502 THEN 1 ELSE 0 END),0)
+	 FROM access_log WHERE ts>=? AND ts<?`, slowMs, day0, day1).Scan(
+		&c.Requests, &c.PV, &c.SpiderCount, &c.PendingCount, &c.BotCount,
+		&c.SentBytes, &c.RecvBytes, &c.SlowCount, &c.AvgTakeMs,
+		&c.S2xx, &c.S3xx, &c.S404, &c.S4xx, &c.S499, &c.S500, &c.S502, &c.S5xx)
+	return c, err
+}
 
 func (d *DB) Close() error { return d.db.Close() }
 
