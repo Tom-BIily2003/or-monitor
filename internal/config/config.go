@@ -30,6 +30,7 @@ type Config struct {
 	SourceAllow []string `yaml:"ingest_source_allow"`
 	SlowMs      int      `yaml:"slow_ms"`
 	Retention   struct {
+		DetailDays int `yaml:"detail_days"`
 		MinuteDays int `yaml:"minute_days"`
 		HourlyDays int `yaml:"hourly_days"`
 		DailyDays  int `yaml:"daily_days"`
@@ -47,6 +48,7 @@ func Default() *Config {
 	c.Ingest.IsCDN = true
 	c.SourceAllow = []string{"172.31.88.0/24"}
 	c.SlowMs = 1000
+	c.Retention.DetailDays = 31
 	c.Retention.MinuteDays = 7
 	c.Retention.HourlyDays = 90
 	c.Retention.DailyDays = 365
@@ -112,4 +114,13 @@ func (c *Config) Location() (*time.Location, error) {
 		return nil, fmt.Errorf("invalid timezone %q: %w", tz, err)
 	}
 	return loc, nil
+}
+
+// Save 把当前 Config 写回 <DataDir>/config.yaml（改密/改保留策略后持久化）。
+func (c *Config) Save() error {
+	out, err := yaml.Marshal(c)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(c.DataDir, "config.yaml"), out, 0o644)
 }
