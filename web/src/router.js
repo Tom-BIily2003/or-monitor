@@ -3,8 +3,8 @@ import { getToken } from './api.js'
 
 const routes = [
   { path: '/login', component: () => import('./views/Login.vue') },
-  { path: '/', component: () => import('./views/Overview.vue') },
-  { path: '/site/:id', component: () => import('./views/Site.vue') },
+  { path: '/', component: () => import('./views/OverviewAll.vue') },
+  { path: '/site/:id', component: () => import('./views/SiteDashboard.vue') },
   { path: '/site/:id/logs', component: () => import('./views/Logs.vue') },
   { path: '/site/:id/errors', component: () => import('./views/Errors.vue') },
   { path: '/site/:id/spiders', component: () => import('./views/Spiders.vue') },
