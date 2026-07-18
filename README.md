@@ -1,5 +1,7 @@
 # or-monitor
 
+[English](README.en.md) | 简体中文
+
 适用于**容器化 OpenResty** 的轻量网站监控应用。单机 Docker / docker-compose sidecar 部署，**Go 单二进制 + SQLite + 内嵌 Vue 报表前端**，通过 nginx syslog 实时采集访问日志，提供流量、PV/UV、状态码、蜘蛛、客户端、地域等多维度报表。
 
 参考宝塔面板「网站监控报表」的架构思路重新设计实现，去除面板耦合，面向容器场景。
@@ -140,3 +142,7 @@ or-monitor/
 v1 功能完整：核心采集管道、富化与多站分库、完整查询 API 与鉴权、Vue 报表前端均已实现，测试通过、端到端验证通过。
 
 **推迟到 v1.1**：GeoIP qqwry 备选、蜘蛛/过滤规则热更新、多机汇聚、告警通知、PDF 导出。
+
+## 许可证
+
+[MIT](LICENSE)
