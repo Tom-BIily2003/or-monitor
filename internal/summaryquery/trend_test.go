@@ -14,9 +14,11 @@ type fakeTrendSrc struct {
 	dailyUV               map[int][][]byte // date → sketch 序列
 }
 
-func (f *fakeTrendSrc) QueryTrend(_, _ int) ([]aggregate.MinuteRow, error)       { return f.minute, nil }
-func (f *fakeTrendSrc) QueryHourlyRange(_, _ int) ([]aggregate.MinuteRow, error) { return f.hourly, nil }
-func (f *fakeTrendSrc) QueryDailyRange(_, _ int) ([]aggregate.MinuteRow, error)  { return f.daily, nil }
+func (f *fakeTrendSrc) QueryTrend(_, _ int) ([]aggregate.MinuteRow, error) { return f.minute, nil }
+func (f *fakeTrendSrc) QueryHourlyRange(_, _ int) ([]aggregate.MinuteRow, error) {
+	return f.hourly, nil
+}
+func (f *fakeTrendSrc) QueryDailyRange(_, _ int) ([]aggregate.MinuteRow, error) { return f.daily, nil }
 func (f *fakeTrendSrc) MergeUVInto(start, _ int, dst *hyperloglog.Sketch) error {
 	for _, b := range f.dailyUV[start] { // 测试里 start==end==date
 		sk := hyperloglog.New14()

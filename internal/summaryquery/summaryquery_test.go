@@ -16,8 +16,12 @@ type fakeStore struct {
 
 func (f *fakeStore) DailyCountsRange(_, _ int) (storage.DailyCounts, error) { return f.hist, nil }
 func (f *fakeStore) SumMinutesForDay(_ int) (storage.DailyCounts, error)    { return f.today, nil }
-func (f *fakeStore) MergeUVInto(_, _ int, dst *hyperloglog.Sketch) error    { return mergeAll(f.histUV, dst) }
-func (f *fakeStore) MergeIPInto(_, _ int, dst *hyperloglog.Sketch) error    { return mergeAll(f.histIP, dst) }
+func (f *fakeStore) MergeUVInto(_, _ int, dst *hyperloglog.Sketch) error {
+	return mergeAll(f.histUV, dst)
+}
+func (f *fakeStore) MergeIPInto(_, _ int, dst *hyperloglog.Sketch) error {
+	return mergeAll(f.histIP, dst)
+}
 
 func mergeAll(blobs [][]byte, dst *hyperloglog.Sketch) error {
 	for _, b := range blobs {

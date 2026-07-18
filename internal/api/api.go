@@ -66,11 +66,11 @@ type TopItem struct {
 	Count int64  `json:"count"`
 }
 type LogQuery struct {
-	StartDate, EndDate   int
-	StatusMin, TakeMin   int
-	Spider               int
-	CursorTS, CursorID   int64
-	Limit                int
+	StartDate, EndDate int
+	StatusMin, TakeMin int
+	Spider             int
+	CursorTS, CursorID int64
+	Limit              int
 }
 type LogItem struct {
 	ID          int64  `json:"id"`
@@ -198,8 +198,11 @@ type ShardedServer struct {
 
 func NewSharded(d Deps) *ShardedServer { return &ShardedServer{d: d} }
 
-func qInt(r *http.Request, k string) int  { n, _ := strconv.Atoi(r.URL.Query().Get(k)); return n }
-func qI64(r *http.Request, k string) int64 { n, _ := strconv.ParseInt(r.URL.Query().Get(k), 10, 64); return n }
+func qInt(r *http.Request, k string) int { n, _ := strconv.Atoi(r.URL.Query().Get(k)); return n }
+func qI64(r *http.Request, k string) int64 {
+	n, _ := strconv.ParseInt(r.URL.Query().Get(k), 10, 64)
+	return n
+}
 
 func (s *ShardedServer) Handler() http.Handler {
 	root := http.NewServeMux()
@@ -235,7 +238,9 @@ func (s *ShardedServer) Handler() http.Handler {
 }
 
 func (s *ShardedServer) handleLogin(w http.ResponseWriter, r *http.Request) {
-	var body struct{ Password string `json:"password"` }
+	var body struct {
+		Password string `json:"password"`
+	}
 	json.NewDecoder(r.Body).Decode(&body)
 	tok, ok := s.d.Auth.Login(body.Password)
 	if !ok {
