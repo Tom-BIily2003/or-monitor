@@ -7,6 +7,7 @@ import (
 	"github.com/axiomhq/hyperloglog"
 	_ "modernc.org/sqlite"
 	"or-monitor/internal/aggregate"
+	"or-monitor/internal/migrate"
 )
 
 type writeReq struct {
@@ -51,6 +52,11 @@ CREATE TABLE IF NOT EXISTS daily_stats(
   uv_hll BLOB, quality_flag INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS spider_stats(date INTEGER, hour INTEGER, spider_id INTEGER, requests INTEGER, PRIMARY KEY(date,hour,spider_id));`
 
+// storageMigrations：基线为 user_version 隐含的 v1（建表），v2 给 daily_stats 加 ip_hll。
+var storageMigrations = []migrate.Step{
+	{To: 2, SQL: "ALTER TABLE daily_stats ADD COLUMN ip_hll BLOB"},
+}
+
 func Open(path string) (*Store, error) {
 	db, err := sql.Open("sqlite", path)
 	if err != nil {
@@ -69,8 +75,8 @@ func Open(path string) (*Store, error) {
 	if _, err := db.Exec(schema); err != nil {
 		return nil, err
 	}
-	if _, err := db.Exec("PRAGMA user_version=1"); err != nil {
-		return nil, err
+	if err := migrate.Apply(db, storageMigrations); err != nil {
+		return nil, fmt.Errorf("migrate: %w", err)
 	}
 	s := &Store{
 		db:      db,
