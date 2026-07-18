@@ -17,12 +17,14 @@ func (f *fakeQuery) Clients(int64, int, int) ClientDist                  { retur
 func (f *fakeQuery) Regions(int64, int, int, int) ([]RegionItem, bool)   { return nil, false }
 func (f *fakeQuery) Spiders(int64, int, int) ([]SpiderItem, bool)        { return nil, false }
 func (f *fakeQuery) Status(int64, int, int) (map[string]int64, bool)     { return map[string]int64{"s2xx": 1}, false }
-func (f *fakeQuery) Realtime(int64) []RealtimePoint                      { return nil }
-func (f *fakeQuery) TrendSite(site int64, _, _ int) ([]aggregate.MinuteRow, error) {
+func (f *fakeQuery) Realtime(int64) RealtimeView { return RealtimeView{} }
+func (f *fakeQuery) TrendSite(site int64, _ string, _, _ int) ([]aggregate.TrendRow, bool, error) {
 	f.lastSite = site
-	return []aggregate.MinuteRow{{Requests: 1}}, nil
+	return []aggregate.TrendRow{{Requests: 1}}, false, nil
 }
 func (f *fakeQuery) UVRange(int64, int, int) uint64 { return 0 }
+func (f *fakeQuery) Summary(int64, int, int) SummaryView { return SummaryView{} }
+func (f *fakeQuery) SitesRank(string, int, int, string, int) []SiteRankItem { return nil }
 
 type fakeSites struct{}
 
