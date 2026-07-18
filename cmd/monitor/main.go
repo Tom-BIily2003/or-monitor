@@ -300,12 +300,12 @@ func main() {
 			}
 		}
 	})
-	agg.OnDay(func(site int64, date int, uvHLL []byte) {
+	agg.OnDay(func(site int64, date int, uvHLL, ipHLL []byte) {
 		day0, day1 := dayBounds(loc, date)
 		if dd, err := mgr.Detail(site, day0); err == nil {
 			if c, e := dd.DayCategoryCounts(day0, day1, cfg.SlowMs); e == nil {
 				if st, e2 := mgr.Stats(site); e2 == nil {
-					_ = st.WriteDailyCounts(date, c, uvHLL, false)
+					_ = st.WriteDailyCounts(date, c, uvHLL, ipHLL, false)
 				}
 			}
 		}

@@ -17,11 +17,12 @@ type shardKey struct {
 }
 
 type siteAgg struct {
-	dayDate    int
-	daySketch  *hyperloglog.Sketch
-	hourDate   int
-	hour       int
-	hourSketch *hyperloglog.Sketch
+	dayDate     int
+	daySketch   *hyperloglog.Sketch
+	dayIPSketch *hyperloglog.Sketch
+	hourDate    int
+	hour        int
+	hourSketch  *hyperloglog.Sketch
 }
 
 type Sharded struct {
@@ -32,7 +33,7 @@ type Sharded struct {
 	buckets map[shardKey]*Bucket
 	sites   map[int64]*siteAgg
 	onHour  func(int64, int, int, uint64)
-	onDay   func(int64, int, []byte)
+	onDay   func(int64, int, []byte, []byte)
 }
 
 func NewAggregatorSharded(loc *time.Location, slowMs int, resolve func(int64) (MinuteWriter, error)) *Sharded {
@@ -43,8 +44,8 @@ func NewAggregatorSharded(loc *time.Location, slowMs int, resolve func(int64) (M
 	}
 }
 
-func (s *Sharded) OnHour(cb func(int64, int, int, uint64)) { s.onHour = cb }
-func (s *Sharded) OnDay(cb func(int64, int, []byte))       { s.onDay = cb }
+func (s *Sharded) OnHour(cb func(int64, int, int, uint64))   { s.onHour = cb }
+func (s *Sharded) OnDay(cb func(int64, int, []byte, []byte)) { s.onDay = cb }
 
 func dateOf(t time.Time) int { return t.Year()*10000 + int(t.Month())*100 + t.Day() }
 
@@ -61,7 +62,7 @@ func (s *Sharded) AddRecord(r enrich.Record) {
 	if r.SpiderState == spiderverify.StateHuman && r.Device != uaparse.DeviceBot {
 		sa := s.sites[r.SiteID]
 		if sa == nil {
-			sa = &siteAgg{daySketch: hyperloglog.New14(), hourSketch: hyperloglog.New14()}
+			sa = &siteAgg{daySketch: hyperloglog.New14(), dayIPSketch: hyperloglog.New14(), hourSketch: hyperloglog.New14()}
 			s.sites[r.SiteID] = sa
 		}
 		if sa.dayDate == 0 {
@@ -72,6 +73,7 @@ func (s *Sharded) AddRecord(r enrich.Record) {
 		}
 		key := []byte(r.VisitorKey())
 		sa.daySketch.Insert(key)
+		sa.dayIPSketch.Insert([]byte(r.RealIP))
 		sa.hourSketch.Insert(key)
 	}
 	s.mu.Unlock()
@@ -100,9 +102,10 @@ func (s *Sharded) Flush(now time.Time) {
 		uv         uint64
 	}
 	type dayEv struct {
-		site  int64
-		date  int
-		bytes []byte
+		site int64
+		date int
+		uv   []byte
+		ip   []byte
 	}
 	var hours []hourEv
 	var days []dayEv
@@ -113,9 +116,11 @@ func (s *Sharded) Flush(now time.Time) {
 			sa.hourDate, sa.hour = 0, 0
 		}
 		if sa.dayDate != 0 && sa.dayDate < nowDate {
-			b, _ := sa.daySketch.MarshalBinary()
-			days = append(days, dayEv{site: site, date: sa.dayDate, bytes: b})
+			ub, _ := sa.daySketch.MarshalBinary()
+			ib, _ := sa.dayIPSketch.MarshalBinary()
+			days = append(days, dayEv{site: site, date: sa.dayDate, uv: ub, ip: ib})
 			sa.daySketch = hyperloglog.New14()
+			sa.dayIPSketch = hyperloglog.New14()
 			sa.dayDate = 0
 		}
 	}
@@ -133,7 +138,7 @@ func (s *Sharded) Flush(now time.Time) {
 	}
 	if s.onDay != nil {
 		for _, d := range days {
-			s.onDay(d.site, d.date, d.bytes)
+			s.onDay(d.site, d.date, d.uv, d.ip)
 		}
 	}
 }
