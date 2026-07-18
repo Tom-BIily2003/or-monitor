@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sync"
 	"syscall"
 	"time"
 )
@@ -16,6 +17,7 @@ type RetentionCfg struct {
 
 type Manager struct {
 	dataDir string
+	mu      sync.RWMutex
 	cfg     RetentionCfg
 	loc     *time.Location
 }
@@ -24,12 +26,26 @@ func New(dataDir string, cfg RetentionCfg, loc *time.Location) *Manager {
 	return &Manager{dataDir: dataDir, cfg: cfg, loc: loc}
 }
 
+// UpdateConfig 热更新保留配置（并发安全）。
+func (m *Manager) UpdateConfig(c RetentionCfg) {
+	m.mu.Lock()
+	m.cfg = c
+	m.mu.Unlock()
+}
+
+func (m *Manager) snapshot() RetentionCfg {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.cfg
+}
+
 var monthDBRe = regexp.MustCompile(`^(\d{4})-(\d{2})\.db$`)
 
 // Sweep 删除超期月库文件（库月份早于 now - DetailDays 对应的月）。
 func (m *Manager) Sweep(nowUnix int64) {
+	cfg := m.snapshot()
 	now := time.Unix(nowUnix, 0).In(m.loc)
-	cutoff := now.AddDate(0, 0, -m.cfg.DetailDays)
+	cutoff := now.AddDate(0, 0, -cfg.DetailDays)
 	cutoffYM := cutoff.Year()*100 + int(cutoff.Month())
 	m.walkMonthDBs(func(path string, ym int) {
 		if ym < cutoffYM {
@@ -64,20 +80,21 @@ func removeDB(path string) {
 }
 
 func (m *Manager) overLimit() bool {
-	if m.cfg.DiskMaxPercent > 0 {
+	cfg := m.snapshot()
+	if cfg.DiskMaxPercent > 0 {
 		var st syscall.Statfs_t
 		if err := syscall.Statfs(m.dataDir, &st); err == nil {
 			total := st.Blocks * uint64(st.Bsize)
 			free := st.Bavail * uint64(st.Bsize)
 			if total > 0 {
 				usedPct := int(float64(total-free) / float64(total) * 100)
-				if usedPct >= m.cfg.DiskMaxPercent {
+				if usedPct >= cfg.DiskMaxPercent {
 					return true
 				}
 			}
 		}
 	}
-	if m.cfg.DataMaxBytes > 0 && m.dirSize() >= m.cfg.DataMaxBytes {
+	if cfg.DataMaxBytes > 0 && m.dirSize() >= cfg.DataMaxBytes {
 		return true
 	}
 	return false

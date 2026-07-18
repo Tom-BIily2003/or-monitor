@@ -12,19 +12,28 @@ import (
 )
 
 type MinuteRow struct {
-	Date, Hour, Minute int
-	Requests, PV       int64
-	SpiderCount        int64
-	PendingCount       int64
-	BotCount           int64
-	UV, IPCount        uint64
-	SentBytes          int64
-	RecvBytes          int64
-	AvgTakeMs          int64
-	SlowCount          int64
-	S2xx, S3xx, S404   int64
-	S4xx, S499         int64
-	S500, S502, S5xx   int64
+	Date         int    `json:"date"`
+	Hour         int    `json:"hour"`
+	Minute       int    `json:"minute"`
+	Requests     int64  `json:"requests"`
+	PV           int64  `json:"pv"`
+	SpiderCount  int64  `json:"spider_count"`
+	PendingCount int64  `json:"pending_count"`
+	BotCount     int64  `json:"bot_count"`
+	UV           uint64 `json:"uv"`
+	IPCount      uint64 `json:"ip_count"`
+	SentBytes    int64  `json:"sent_bytes"`
+	RecvBytes    int64  `json:"recv_bytes"`
+	AvgTakeMs    int64  `json:"avg_take_ms"`
+	SlowCount    int64  `json:"slow_count"`
+	S2xx         int64  `json:"s2xx"`
+	S3xx         int64  `json:"s3xx"`
+	S404         int64  `json:"s404"`
+	S4xx         int64  `json:"s4xx"`
+	S499         int64  `json:"s499"`
+	S500         int64  `json:"s500"`
+	S502         int64  `json:"s502"`
+	S5xx         int64  `json:"s5xx"`
 }
 
 type Bucket struct {
