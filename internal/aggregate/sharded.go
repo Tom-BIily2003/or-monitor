@@ -156,3 +156,33 @@ func (s *Sharded) Run(ctx context.Context) {
 		}
 	}
 }
+
+// TodayUVSketch 返回该站当天 UV sketch 的独立字节副本(MarshalBinary),无数据返回 nil。
+func (s *Sharded) TodayUVSketch(site int64) []byte {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	sa := s.sites[site]
+	if sa == nil || sa.daySketch == nil {
+		return nil
+	}
+	b, err := sa.daySketch.MarshalBinary()
+	if err != nil {
+		return nil
+	}
+	return b
+}
+
+// TodayIPSketch 返回该站当天 IP sketch 的独立字节副本,无数据返回 nil。
+func (s *Sharded) TodayIPSketch(site int64) []byte {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	sa := s.sites[site]
+	if sa == nil || sa.dayIPSketch == nil {
+		return nil
+	}
+	b, err := sa.dayIPSketch.MarshalBinary()
+	if err != nil {
+		return nil
+	}
+	return b
+}
