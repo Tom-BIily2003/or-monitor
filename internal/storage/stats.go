@@ -151,6 +151,46 @@ func (s *Store) QueryTrendSite(_ int64, startDate, endDate int) ([]aggregate.Min
 	return s.QueryTrend(startDate, endDate)
 }
 
+// QueryHourlyRange 从 hourly_stats 读取按小时颗粒度的趋势原始行(Minute 置 0)。
+func (s *Store) QueryHourlyRange(startDate, endDate int) ([]aggregate.MinuteRow, error) {
+	rows, err := s.db.Query(`SELECT date,hour,pv,uv,requests,spider_count,sent_bytes,recv_bytes,avg_take_ms,slow_count
+	  FROM hourly_stats WHERE date>=? AND date<=? ORDER BY date,hour`, startDate, endDate)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []aggregate.MinuteRow
+	for rows.Next() {
+		var r aggregate.MinuteRow
+		if err := rows.Scan(&r.Date, &r.Hour, &r.PV, &r.UV, &r.Requests, &r.SpiderCount,
+			&r.SentBytes, &r.RecvBytes, &r.AvgTakeMs, &r.SlowCount); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+// QueryDailyRange 从 daily_stats 读取按天颗粒度的趋势原始行(Hour/Minute 置 0,UV 取整数 uv 列)。
+func (s *Store) QueryDailyRange(startDate, endDate int) ([]aggregate.MinuteRow, error) {
+	rows, err := s.db.Query(`SELECT date,pv,uv,requests,spider_count,sent_bytes,recv_bytes,avg_take_ms,slow_count
+	  FROM daily_stats WHERE date>=? AND date<=? ORDER BY date`, startDate, endDate)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []aggregate.MinuteRow
+	for rows.Next() {
+		var r aggregate.MinuteRow
+		if err := rows.Scan(&r.Date, &r.PV, &r.UV, &r.Requests, &r.SpiderCount,
+			&r.SentBytes, &r.RecvBytes, &r.AvgTakeMs, &r.SlowCount); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
 func uvEstimate(b []byte) int64 {
 	if len(b) == 0 {
 		return 0
