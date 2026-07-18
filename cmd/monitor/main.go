@@ -18,8 +18,8 @@ import (
 	"or-monitor/internal/backfill"
 	"or-monitor/internal/config"
 	"or-monitor/internal/dbmanager"
-	"or-monitor/internal/detaildb"
 	"or-monitor/internal/detailbuf"
+	"or-monitor/internal/detaildb"
 	"or-monitor/internal/detailquery"
 	"or-monitor/internal/enrich"
 	"or-monitor/internal/geoip"
@@ -34,6 +34,7 @@ import (
 	"or-monitor/internal/siteresolver"
 	"or-monitor/internal/spiderrule"
 	"or-monitor/internal/spiderverify"
+	"or-monitor/internal/summaryquery"
 	"or-monitor/internal/syslogframe"
 )
 
@@ -64,13 +65,40 @@ func dayBounds(loc *time.Location, date int) (int64, int64) {
 	return start.Unix(), start.AddDate(0, 0, 1).Unix()
 }
 
+// todayInt 返回配置时区下的今天(YYYYMMDD),口径与 aggregate.dateOf 一致。
+func (q queryAdapter) todayInt() int {
+	d := time.Now().In(q.loc)
+	return d.Year()*10000 + int(d.Month())*100 + d.Day()
+}
+
+// indepSites 枚举独立站点(status=1)及其统计库,并返回 id→host。
+func (q queryAdapter) indepSites() ([]summaryquery.SiteStore, map[int64]string) {
+	list, err := q.meta.ListSites(1)
+	if err != nil {
+		log.Printf("indepSites: %v", err)
+		return nil, nil
+	}
+	stores := make([]summaryquery.SiteStore, 0, len(list))
+	hosts := make(map[int64]string, len(list))
+	for _, s := range list {
+		st, err := q.mgr.Stats(s.ID)
+		if err != nil {
+			continue
+		}
+		stores = append(stores, summaryquery.SiteStore{ID: s.ID, Store: st})
+		hosts[s.ID] = s.Host
+	}
+	return stores, hosts
+}
+
 // ---------- API 适配器 ----------
 
 type queryAdapter struct {
 	mgr   *dbmanager.Manager
 	meta  *metadb.DB
 	rules *spiderrule.Set
-	rt    *realtime.Ring
+	rt    *realtime.Manager
+	agg   *aggregate.Sharded
 	loc   *time.Location
 }
 
@@ -144,21 +172,40 @@ func (q queryAdapter) Status(site int64, startDate, endDate int) (map[string]int
 	return map[string]int64{"s2xx": m[2], "s3xx": m[3], "s4xx": m[4], "s5xx": m[5]}, approx
 }
 
-func (q queryAdapter) Realtime(site int64) []api.RealtimePoint {
-	pts := q.rt.Snapshot(time.Now().Unix())
-	out := make([]api.RealtimePoint, len(pts))
-	for i, p := range pts {
-		out[i] = api.RealtimePoint{TS: p.TS, Requests: p.Requests, Bytes: p.Bytes}
+func (q queryAdapter) Realtime(site int64) api.RealtimeView {
+	v := q.rt.Snapshot(site, time.Now().Unix())
+	secs := make([]api.RealtimeSecond, len(v.Seconds))
+	for i, p := range v.Seconds {
+		secs[i] = api.RealtimeSecond{TS: p.TS, Requests: p.Requests, QPS: p.QPS,
+			AvgTakeMs: p.AvgTakeMs, UpBytes: p.UpBytes, DownBytes: p.DownBytes}
 	}
-	return out
+	mins := make([]api.RealtimeMinute, len(v.Active10m.Minutes))
+	for i, m := range v.Active10m.Minutes {
+		mins[i] = api.RealtimeMinute{TS: m.TS, Users: m.Users}
+	}
+	return api.RealtimeView{Seconds: secs, Active10m: api.RealtimeActive{Minutes: mins, Total: v.Active10m.Total}}
 }
 
-func (q queryAdapter) TrendSite(site int64, s, e int) ([]aggregate.MinuteRow, error) {
-	st, err := q.mgr.Stats(site)
-	if err != nil {
-		return nil, err
+func (q queryAdapter) TrendSite(site int64, granularity string, start, end int) ([]aggregate.TrendRow, bool, error) {
+	var sites []summaryquery.TrendSite
+	if site > 0 {
+		st, err := q.mgr.Stats(site)
+		if err != nil {
+			return nil, false, err
+		}
+		sites = []summaryquery.TrendSite{{ID: site, Src: st}}
+	} else {
+		list, err := q.meta.ListSites(1)
+		if err != nil {
+			return nil, false, err
+		}
+		for _, s := range list {
+			if st, e := q.mgr.Stats(s.ID); e == nil {
+				sites = append(sites, summaryquery.TrendSite{ID: s.ID, Src: st})
+			}
+		}
 	}
-	return st.QueryTrend(s, e)
+	return summaryquery.TrendSeries(q.loc, sites, granularity, start, end)
 }
 
 func (q queryAdapter) UVRange(site int64, s, e int) uint64 {
@@ -175,6 +222,45 @@ func (q queryAdapter) UVRange(site int64, s, e int) uint64 {
 	return v
 }
 
+func (q queryAdapter) Summary(site int64, start, end int) api.SummaryView {
+	today := q.todayInt()
+	var r summaryquery.Result
+	var err error
+	if site > 0 {
+		st, e := q.mgr.Stats(site)
+		if e != nil {
+			log.Printf("summary stats: %v", e)
+			return api.SummaryView{}
+		}
+		r, err = summaryquery.SiteSummary(site, st, q.agg, start, end, today)
+	} else {
+		stores, _ := q.indepSites()
+		r, err = summaryquery.CrossSummary(stores, q.agg, start, end, today)
+	}
+	if err != nil {
+		log.Printf("summary: %v", err)
+		return api.SummaryView{}
+	}
+	return api.SummaryView{PV: r.PV, UV: r.UV, IP: r.IP, Requests: r.Requests,
+		Bytes: r.Bytes, Spider: r.Spider, Approximate: false}
+}
+
+func (q queryAdapter) SitesRank(metric string, start, end int, order string, limit int) []api.SiteRankItem {
+	today := q.todayInt()
+	stores, hosts := q.indepSites()
+	items, err := summaryquery.Rank(stores, q.agg, metric, start, end, today, order, limit)
+	if err != nil {
+		log.Printf("rank: %v", err)
+		return nil
+	}
+	out := make([]api.SiteRankItem, 0, len(items))
+	for _, it := range items {
+		out = append(out, api.SiteRankItem{ID: it.ID, Host: hosts[it.ID],
+			PV: it.PV, UV: it.UV, IP: it.IP, Requests: it.Requests, Bytes: it.Bytes, Spider: it.Spider})
+	}
+	return out
+}
+
 type siteAdapter struct{ meta *metadb.DB }
 
 func (a siteAdapter) List(status int) []api.SiteView {
@@ -189,8 +275,8 @@ func (a siteAdapter) List(status int) []api.SiteView {
 	}
 	return out
 }
-func (a siteAdapter) Promote(id int64) error      { return a.meta.Promote(id) }
-func (a siteAdapter) Ignore(id int64) error       { return a.meta.Ignore(id) }
+func (a siteAdapter) Promote(id int64) error       { return a.meta.Promote(id) }
+func (a siteAdapter) Ignore(id int64) error        { return a.meta.Ignore(id) }
 func (a siteAdapter) Merge(id, target int64) error { return a.meta.SetAlias(id, target) }
 
 type authAdapter struct {
@@ -198,7 +284,7 @@ type authAdapter struct {
 	cfg *config.Config
 }
 
-func (a authAdapter) Login(pw string) (string, bool)        { return a.mgr.Login(pw) }
+func (a authAdapter) Login(pw string) (string, bool)         { return a.mgr.Login(pw) }
 func (a authAdapter) Middleware(n http.Handler) http.Handler { return a.mgr.Middleware(n) }
 func (a authAdapter) ChangePassword(old, newPw string) bool {
 	nh, ok := a.mgr.SetPassword(old, newPw)
@@ -316,7 +402,7 @@ func main() {
 	sv.OnVerified(func(ip string, spiderID int) { bf.Record(ip, spiderID) })
 	ret := retention.New(dataDir, retention.RetentionCfg{DetailDays: cfg.Retention.DetailDays, DiskMaxPercent: 80}, loc)
 
-	rt := realtime.New(5, 60)
+	rt := realtime.NewManager(256)
 	var lastIngest atomic.Int64
 	var everIngested atomic.Bool
 	authMgr := auth.New(cfg.Auth.PasswordBcrypt)
@@ -357,7 +443,7 @@ func main() {
 							if rec.Keep {
 								agg.AddRecord(rec)
 								buf.Add(rec)
-								rt.Add(time.Now().Unix(), rec.SentBytes)
+								rt.Add(rec.SiteID, rec.TSms/1000, rec.TakeMs, rec.RecvBytes, rec.SentBytes, rec.Fingerprint)
 								lastIngest.Store(time.Now().Unix())
 								everIngested.Store(true)
 								if rec.RegionID != 0 {
@@ -373,7 +459,7 @@ func main() {
 	}
 
 	httpSrv := api.NewSharded(api.Deps{
-		Query:  queryAdapter{mgr: mgr, meta: meta, rules: rules, rt: rt, loc: loc},
+		Query:  queryAdapter{mgr: mgr, meta: meta, rules: rules, rt: rt, agg: agg, loc: loc},
 		Sites:  siteAdapter{meta: meta},
 		Auth:   authAdapter{mgr: authMgr, cfg: cfg},
 		Config: configAdapter{cfg: cfg, ret: ret},

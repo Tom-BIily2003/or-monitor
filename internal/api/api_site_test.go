@@ -11,19 +11,21 @@ import (
 
 type fakeQuery struct{ lastSite int64 }
 
-func (f *fakeQuery) Top(int64, string, int, int, int) ([]TopItem, bool)  { return nil, false }
-func (f *fakeQuery) Logs(int64, LogQuery) []LogItem                      { return nil }
-func (f *fakeQuery) Clients(int64, int, int) ClientDist                  { return ClientDist{} }
-func (f *fakeQuery) Regions(int64, int, int, int) ([]RegionItem, bool)   { return nil, false }
-func (f *fakeQuery) Spiders(int64, int, int) ([]SpiderItem, bool)        { return nil, false }
-func (f *fakeQuery) Status(int64, int, int) (map[string]int64, bool)     { return map[string]int64{"s2xx": 1}, false }
+func (f *fakeQuery) Top(int64, string, int, int, int) ([]TopItem, bool) { return nil, false }
+func (f *fakeQuery) Logs(int64, LogQuery) []LogItem                     { return nil }
+func (f *fakeQuery) Clients(int64, int, int) ClientDist                 { return ClientDist{} }
+func (f *fakeQuery) Regions(int64, int, int, int) ([]RegionItem, bool)  { return nil, false }
+func (f *fakeQuery) Spiders(int64, int, int) ([]SpiderItem, bool)       { return nil, false }
+func (f *fakeQuery) Status(int64, int, int) (map[string]int64, bool) {
+	return map[string]int64{"s2xx": 1}, false
+}
 func (f *fakeQuery) Realtime(int64) RealtimeView { return RealtimeView{} }
 func (f *fakeQuery) TrendSite(site int64, _ string, _, _ int) ([]aggregate.TrendRow, bool, error) {
 	f.lastSite = site
 	return []aggregate.TrendRow{{Requests: 1}}, false, nil
 }
-func (f *fakeQuery) UVRange(int64, int, int) uint64 { return 0 }
-func (f *fakeQuery) Summary(int64, int, int) SummaryView { return SummaryView{} }
+func (f *fakeQuery) UVRange(int64, int, int) uint64                         { return 0 }
+func (f *fakeQuery) Summary(int64, int, int) SummaryView                    { return SummaryView{} }
 func (f *fakeQuery) SitesRank(string, int, int, string, int) []SiteRankItem { return nil }
 
 type fakeSites struct{}
@@ -40,8 +42,8 @@ func (fakeSites) Merge(int64, int64) error { return nil }
 
 type fakeAuthT struct{ tok string }
 
-func (f *fakeAuthT) Login(pw string) (string, bool)   { return f.tok, pw == "ok" }
-func (f *fakeAuthT) ChangePassword(_, _ string) bool  { return true }
+func (f *fakeAuthT) Login(pw string) (string, bool)  { return f.tok, pw == "ok" }
+func (f *fakeAuthT) ChangePassword(_, _ string) bool { return true }
 func (f *fakeAuthT) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer "+f.tok {
