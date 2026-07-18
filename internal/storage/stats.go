@@ -162,25 +162,56 @@ func uvEstimate(b []byte) int64 {
 	return int64(sk.Estimate())
 }
 
-func (s *Store) WriteDailyCounts(date int, c DailyCounts, uvHLL []byte, degraded bool) error {
+func (s *Store) WriteDailyCounts(date int, c DailyCounts, uvHLL, ipHLL []byte, degraded bool) error {
 	q := 0
 	if degraded {
 		q = 1
 	}
 	_, err := s.db.Exec(`INSERT INTO daily_stats
 	 (date,pv,uv,requests,spider_count,pending_count,bot_count,sent_bytes,recv_bytes,avg_take_ms,slow_count,
-	  s2xx,s3xx,s404,s4xx,s499,s500,s502,s5xx,uv_hll,quality_flag)
-	 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+	  s2xx,s3xx,s404,s4xx,s499,s500,s502,s5xx,uv_hll,ip_hll,quality_flag)
+	 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
 	 ON CONFLICT(date) DO UPDATE SET pv=excluded.pv,uv=excluded.uv,requests=excluded.requests,
 	  spider_count=excluded.spider_count,pending_count=excluded.pending_count,bot_count=excluded.bot_count,
 	  sent_bytes=excluded.sent_bytes,recv_bytes=excluded.recv_bytes,avg_take_ms=excluded.avg_take_ms,
 	  slow_count=excluded.slow_count,s2xx=excluded.s2xx,s3xx=excluded.s3xx,s404=excluded.s404,
 	  s4xx=excluded.s4xx,s499=excluded.s499,s500=excluded.s500,s502=excluded.s502,s5xx=excluded.s5xx,
-	  uv_hll=excluded.uv_hll,quality_flag=excluded.quality_flag`,
+	  uv_hll=excluded.uv_hll,ip_hll=excluded.ip_hll,quality_flag=excluded.quality_flag`,
 		date, c.PV, uvEstimate(uvHLL), c.Requests, c.SpiderCount, c.PendingCount, c.BotCount,
 		c.SentBytes, c.RecvBytes, c.AvgTakeMs, c.SlowCount,
-		c.S2xx, c.S3xx, c.S404, c.S4xx, c.S499, c.S500, c.S502, c.S5xx, uvHLL, q)
+		c.S2xx, c.S3xx, c.S404, c.S4xx, c.S499, c.S500, c.S502, c.S5xx, uvHLL, ipHLL, q)
 	return err
+}
+
+func (s *Store) QueryIPRange(startDate, endDate int) (uint64, error) {
+	rows, err := s.db.Query(`SELECT ip_hll FROM daily_stats WHERE date>=? AND date<=? AND ip_hll IS NOT NULL`, startDate, endDate)
+	if err != nil {
+		return 0, err
+	}
+	defer rows.Close()
+	merged := hyperloglog.New14()
+	any := false
+	for rows.Next() {
+		var blob []byte
+		if err := rows.Scan(&blob); err != nil {
+			return 0, err
+		}
+		if len(blob) == 0 {
+			continue
+		}
+		sk := hyperloglog.New14()
+		if err := sk.UnmarshalBinary(blob); err != nil {
+			continue
+		}
+		if err := merged.Merge(sk); err != nil {
+			return 0, err
+		}
+		any = true
+	}
+	if !any {
+		return 0, rows.Err()
+	}
+	return merged.Estimate(), rows.Err()
 }
 
 func (s *Store) QueryUVRange(startDate, endDate int) (uint64, error) {
