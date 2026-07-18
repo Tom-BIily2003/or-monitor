@@ -274,6 +274,19 @@ func (s *Store) SumMinutesForHour(date, hour int) (DailyCounts, error) {
 	return c, err
 }
 
+func (s *Store) SumMinutesForDay(date int) (DailyCounts, error) {
+	var c DailyCounts
+	err := s.db.QueryRow(`SELECT
+	 COALESCE(sum(requests),0),COALESCE(sum(pv),0),COALESCE(sum(spider_count),0),COALESCE(sum(pending_count),0),
+	 COALESCE(sum(bot_count),0),COALESCE(sum(sent_bytes),0),COALESCE(sum(recv_bytes),0),COALESCE(sum(slow_count),0),
+	 COALESCE(sum(s2xx),0),COALESCE(sum(s3xx),0),COALESCE(sum(s404),0),COALESCE(sum(s4xx),0),
+	 COALESCE(sum(s499),0),COALESCE(sum(s500),0),COALESCE(sum(s502),0),COALESCE(sum(s5xx),0)
+	 FROM minute_stats WHERE date=?`, date).Scan(
+		&c.Requests, &c.PV, &c.SpiderCount, &c.PendingCount, &c.BotCount, &c.SentBytes, &c.RecvBytes, &c.SlowCount,
+		&c.S2xx, &c.S3xx, &c.S404, &c.S4xx, &c.S499, &c.S500, &c.S502, &c.S5xx)
+	return c, err
+}
+
 func (s *Store) Close() error {
 	close(s.closing)
 	return s.db.Close()
