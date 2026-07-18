@@ -14,7 +14,7 @@ const props = defineProps({ label: String, value: { type: Number, default: 0 }, 
 const delta = computed(() => (props.value || 0) - (props.prev || 0))
 const pct = computed(() => {
   if (!props.prev) return props.value ? '—' : '0%'
-  return ((delta.value / props.prev) * 100).toFixed(1) + '%'
+  return (Math.abs(delta.value / props.prev) * 100).toFixed(1) + '%'
 })
 function fmt(n) {
   n = n || 0
