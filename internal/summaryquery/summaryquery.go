@@ -2,8 +2,10 @@ package summaryquery
 
 import (
 	"sort"
+	"time"
 
 	"github.com/axiomhq/hyperloglog"
+	"or-monitor/internal/aggregate"
 	"or-monitor/internal/storage"
 )
 
@@ -144,4 +146,88 @@ func Rank(sites []SiteStore, snap Snapshot, metric string, start, end, today int
 		items = items[:limit]
 	}
 	return items, nil
+}
+
+// TrendSource 是 trend 需要的 storage.Store 子集(*storage.Store 满足)。
+type TrendSource interface {
+	QueryTrend(startDate, endDate int) ([]aggregate.MinuteRow, error)       // minute
+	QueryHourlyRange(startDate, endDate int) ([]aggregate.MinuteRow, error) // hour
+	QueryDailyRange(startDate, endDate int) ([]aggregate.MinuteRow, error)  // day
+	MergeUVInto(startDate, endDate int, dst *hyperloglog.Sketch) error      // day all-uv 精确
+}
+
+// TrendSite 绑定一个站点与其趋势数据源。
+type TrendSite struct {
+	ID  int64
+	Src TrendSource
+}
+
+func rowTS(loc *time.Location, r aggregate.MinuteRow, gran string) int64 {
+	y, m, d := r.Date/10000, (r.Date/100)%100, r.Date%100
+	hh, mm := 0, 0
+	switch gran {
+	case "minute":
+		hh, mm = r.Hour, r.Minute
+	case "hour":
+		hh = r.Hour
+	}
+	return time.Date(y, time.Month(m), d, hh, mm, 0, 0, loc).Unix()
+}
+
+func srcRows(src TrendSource, gran string, start, end int) ([]aggregate.MinuteRow, error) {
+	switch gran {
+	case "hour":
+		return src.QueryHourlyRange(start, end)
+	case "day":
+		return src.QueryDailyRange(start, end)
+	default:
+		return src.QueryTrend(start, end)
+	}
+}
+
+// TrendSeries 生成跨颗粒度趋势序列。len(sites)==1 为单站;>1 为跨站桶累加。
+func TrendSeries(loc *time.Location, sites []TrendSite, gran string, start, end int) ([]aggregate.TrendRow, bool, error) {
+	if gran != "hour" && gran != "day" {
+		gran = "minute"
+	}
+	byTS := map[int64]*aggregate.TrendRow{}
+	var order []int64
+	for _, s := range sites {
+		rows, err := srcRows(s.Src, gran, start, end)
+		if err != nil {
+			return nil, false, err
+		}
+		for _, r := range rows {
+			ts := rowTS(loc, r, gran)
+			tr := byTS[ts]
+			if tr == nil {
+				tr = &aggregate.TrendRow{TS: ts}
+				byTS[ts] = tr
+				order = append(order, ts)
+			}
+			tr.PV += int64(r.PV)
+			tr.Requests += int64(r.Requests)
+			tr.Bytes += int64(r.SentBytes)
+			tr.Spider += int64(r.SpiderCount)
+			tr.UV += int64(r.UV) // 单站精确;跨站 minute/hour 为整数相加(近似)
+		}
+	}
+	approximate := len(sites) > 1 && gran != "day"
+	if len(sites) > 1 && gran == "day" { // 跨站 day:UV 改为逐日 HLL merge(精确)
+		for ts, tr := range byTS {
+			t := time.Unix(ts, 0).In(loc)
+			date := t.Year()*10000 + int(t.Month())*100 + t.Day()
+			dst := hyperloglog.New14()
+			for _, s := range sites {
+				_ = s.Src.MergeUVInto(date, date, dst)
+			}
+			tr.UV = int64(dst.Estimate())
+		}
+	}
+	sort.Slice(order, func(i, j int) bool { return order[i] < order[j] })
+	out := make([]aggregate.TrendRow, 0, len(order))
+	for _, ts := range order {
+		out = append(out, *byTS[ts])
+	}
+	return out, approximate, nil
 }
