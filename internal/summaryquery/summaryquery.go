@@ -1,6 +1,8 @@
 package summaryquery
 
 import (
+	"sort"
+
 	"github.com/axiomhq/hyperloglog"
 	"or-monitor/internal/storage"
 )
@@ -97,4 +99,49 @@ func CrossSummary(sites []SiteStore, snap Snapshot, start, end, today int) (Resu
 	}
 	return Result{PV: pv, UV: int64(dstUV.Estimate()), IP: int64(dstIP.Estimate()),
 		Requests: req, Bytes: by, Spider: sp}, nil
+}
+
+// RankItem 是排行榜一行(内嵌 Result)。
+type RankItem struct {
+	ID int64
+	Result
+}
+
+// Rank 对各站 SiteSummary 后按 metric 排序,返回前 limit 项(limit<=0 全部)。
+func Rank(sites []SiteStore, snap Snapshot, metric string, start, end, today int, order string, limit int) ([]RankItem, error) {
+	items := make([]RankItem, 0, len(sites))
+	for _, s := range sites {
+		r, err := SiteSummary(s.ID, s.Store, snap, start, end, today)
+		if err != nil {
+			return nil, err
+		}
+		items = append(items, RankItem{ID: s.ID, Result: r})
+	}
+	val := func(r Result) int64 {
+		switch metric {
+		case "uv":
+			return r.UV
+		case "ip":
+			return r.IP
+		case "requests":
+			return r.Requests
+		case "bytes":
+			return r.Bytes
+		case "spider":
+			return r.Spider
+		default:
+			return r.PV
+		}
+	}
+	sort.SliceStable(items, func(i, j int) bool {
+		a, b := val(items[i].Result), val(items[j].Result)
+		if order == "asc" {
+			return a < b
+		}
+		return a > b
+	})
+	if limit > 0 && len(items) > limit {
+		items = items[:limit]
+	}
+	return items, nil
 }
