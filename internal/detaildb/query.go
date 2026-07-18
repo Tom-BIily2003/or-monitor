@@ -37,6 +37,31 @@ func (d *DB) TopN(kind string, day0, day1 int64, limit int) ([]TopItem, error) {
 	return out, rows.Err()
 }
 
+var methodVerb = map[int]string{1: "GET", 2: "POST", 3: "HEAD", 4: "PUT", 5: "DELETE"}
+
+func (d *DB) TopMethod(day0, day1 int64, limit int) ([]TopItem, error) {
+	rows, err := d.db.Query(`SELECT method, count(*) c FROM access_log
+	 WHERE ts>=? AND ts<? GROUP BY method ORDER BY c DESC LIMIT ?`, day0, day1, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []TopItem
+	for rows.Next() {
+		var code int
+		var cnt int64
+		if err := rows.Scan(&code, &cnt); err != nil {
+			return nil, err
+		}
+		verb, ok := methodVerb[code]
+		if !ok {
+			verb = "OTHER"
+		}
+		out = append(out, TopItem{Value: verb, Count: cnt})
+	}
+	return out, rows.Err()
+}
+
 type LogFilter struct {
 	Day0, Day1           int64
 	StatusMin, StatusMax int
