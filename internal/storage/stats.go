@@ -327,6 +327,56 @@ func (s *Store) SumMinutesForDay(date int) (DailyCounts, error) {
 	return c, err
 }
 
+// DailyCountsRange 对 daily_stats 整数列做区间求和(历史日聚合用,配当天的 SumMinutesForDay)。
+func (s *Store) DailyCountsRange(startDate, endDate int) (DailyCounts, error) {
+	var c DailyCounts
+	err := s.db.QueryRow(`SELECT
+	 COALESCE(sum(requests),0),COALESCE(sum(pv),0),COALESCE(sum(spider_count),0),COALESCE(sum(pending_count),0),
+	 COALESCE(sum(bot_count),0),COALESCE(sum(sent_bytes),0),COALESCE(sum(recv_bytes),0),COALESCE(sum(slow_count),0),
+	 COALESCE(sum(s2xx),0),COALESCE(sum(s3xx),0),COALESCE(sum(s404),0),COALESCE(sum(s4xx),0),
+	 COALESCE(sum(s499),0),COALESCE(sum(s500),0),COALESCE(sum(s502),0),COALESCE(sum(s5xx),0)
+	 FROM daily_stats WHERE date>=? AND date<=?`, startDate, endDate).Scan(
+		&c.Requests, &c.PV, &c.SpiderCount, &c.PendingCount, &c.BotCount, &c.SentBytes, &c.RecvBytes, &c.SlowCount,
+		&c.S2xx, &c.S3xx, &c.S404, &c.S4xx, &c.S499, &c.S500, &c.S502, &c.S5xx)
+	return c, err
+}
+
+// mergeHLLInto 把区间内 daily_stats.col 列的 HLL 逐个 merge 进 dst。col 为受控常量(uv_hll/ip_hll),无注入风险。
+func (s *Store) mergeHLLInto(col string, startDate, endDate int, dst *hyperloglog.Sketch) error {
+	rows, err := s.db.Query(`SELECT `+col+` FROM daily_stats WHERE date>=? AND date<=? AND `+col+` IS NOT NULL`, startDate, endDate)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var blob []byte
+		if err := rows.Scan(&blob); err != nil {
+			return err
+		}
+		if len(blob) == 0 {
+			continue
+		}
+		sk := hyperloglog.New14()
+		if err := sk.UnmarshalBinary(blob); err != nil {
+			continue
+		}
+		if err := dst.Merge(sk); err != nil {
+			return err
+		}
+	}
+	return rows.Err()
+}
+
+// MergeUVInto 把区间内 uv_hll 逐个 merge 进 dst(跨站 summary 时对同一个 dst 累积所有站点)。
+func (s *Store) MergeUVInto(startDate, endDate int, dst *hyperloglog.Sketch) error {
+	return s.mergeHLLInto("uv_hll", startDate, endDate, dst)
+}
+
+// MergeIPInto 把区间内 ip_hll 逐个 merge 进 dst。
+func (s *Store) MergeIPInto(startDate, endDate int, dst *hyperloglog.Sketch) error {
+	return s.mergeHLLInto("ip_hll", startDate, endDate, dst)
+}
+
 func (s *Store) Close() error {
 	close(s.closing)
 	return s.db.Close()
