@@ -25,7 +25,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, provide, watch } from 'vue'
+import { ref, provide, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, clearToken } from './api.js'
 import { useAppState, setSite, setRange, dayInt } from './store.js'
@@ -89,20 +89,23 @@ function onCustom(ts) {
   setRange(toInt(ts[0]), toInt(ts[1]))
 }
 
-// 路由 → 下拉/菜单同步(浏览器前进后退、直接进 /site/:id)
-watch(() => route.path, (p) => {
-  if (p.startsWith('/site/')) { siteSel.value = route.params.id; menuKey.value = '' }
-  else if (p === '/settings') menuKey.value = 'settings'
-  else if (p === '/') { siteSel.value = 'all'; menuKey.value = 'overview' }
-}, { immediate: true })
-
-onMounted(async () => {
+let sitesLoaded = false
+async function loadSites() {
   try {
     const r = await api.sites()
     siteOptions.value = [{ label: '全部站点', value: 'all' },
       ...(r.sites || []).map((s) => ({ label: s.host, value: String(s.id) }))]
-  } catch (e) { /* 未登录时 sites 会 401,由路由守卫处理 */ }
-})
+    sitesLoaded = true
+  } catch (e) { /* 未登录 401:留待登录后由下方 route watch 补拉 */ }
+}
+
+// 路由 → 下拉/菜单同步(前进后退、直接进 /site/:id) + 登录后补拉站点列表
+watch(() => route.path, (p) => {
+  if (p.startsWith('/site/')) { siteSel.value = route.params.id; menuKey.value = '' }
+  else if (p === '/settings') menuKey.value = 'settings'
+  else if (p === '/') { siteSel.value = 'all'; menuKey.value = 'overview' }
+  if (p !== '/login' && !sitesLoaded) loadSites()
+}, { immediate: true })
 </script>
 
 <style>
