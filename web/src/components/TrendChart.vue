@@ -17,7 +17,7 @@ function render() {
   })
 }
 function resize() { chart && chart.resize() }
-onMounted(() => { chart = echarts.init(el.value, 'dark'); render(); window.addEventListener('resize', resize) })
+onMounted(() => { chart = echarts.init(el.value); render(); window.addEventListener('resize', resize) })
 onBeforeUnmount(() => { window.removeEventListener('resize', resize); chart && chart.dispose() })
 watch(() => props.rows, render, { deep: true })
 </script>

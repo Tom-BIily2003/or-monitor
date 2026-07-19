@@ -26,7 +26,7 @@ async function load() {
     const x = secs.map(p => new Date(p.ts * 1000).toLocaleTimeString())
     qc && qc.setOption({
       tooltip: { trigger: 'axis' }, grid: { left: 44, right: 44, top: 28, bottom: 24 },
-      legend: { data: ['QPS', '平均耗时ms'], textStyle: { color: '#ccc' } },
+      legend: { data: ['QPS', '平均耗时ms'], textStyle: { color: '#555' } },
       xAxis: { type: 'category', data: x }, yAxis: [{ type: 'value' }, { type: 'value' }],
       series: [
         { name: 'QPS', type: 'line', smooth: true, showSymbol: false, data: secs.map(p => p.qps), lineStyle: { color: '#48bb78' }, itemStyle: { color: '#48bb78' } },
@@ -35,7 +35,7 @@ async function load() {
     }, true)
     bc && bc.setOption({
       tooltip: { trigger: 'axis' }, grid: { left: 56, right: 16, top: 28, bottom: 24 },
-      legend: { data: ['上行', '下行'], textStyle: { color: '#ccc' } },
+      legend: { data: ['上行', '下行'], textStyle: { color: '#555' } },
       xAxis: { type: 'category', data: x }, yAxis: { type: 'value' },
       series: [
         { name: '上行', type: 'line', smooth: true, showSymbol: false, data: secs.map(p => p.up_bytes), lineStyle: { color: '#4299e1' }, itemStyle: { color: '#4299e1' } },
@@ -53,7 +53,7 @@ async function load() {
   } catch (e) { /* ignore realtime errors */ }
 }
 onMounted(() => {
-  qc = echarts.init(qEl.value, 'dark'); bc = echarts.init(bEl.value, 'dark'); ac = echarts.init(aEl.value, 'dark')
+  qc = echarts.init(qEl.value); bc = echarts.init(bEl.value); ac = echarts.init(aEl.value)
   load(); timer = setInterval(load, 2000)
 })
 onBeforeUnmount(() => { clearInterval(timer);[qc, bc, ac].forEach(c => c && c.dispose()) })

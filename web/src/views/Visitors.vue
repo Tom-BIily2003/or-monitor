@@ -28,9 +28,9 @@ onMounted(async () => {
     os.value = cd.os || []
     regions.value = (await api.regions(id, d, d)).regions || []
     const devs = cd.devices || {}
-    const chart = echarts.init(devEl.value, 'dark')
+    const chart = echarts.init(devEl.value)
     chart.setOption({
-      tooltip: { trigger: 'item' }, legend: { bottom: 0, textStyle: { color: '#ccc' } },
+      tooltip: { trigger: 'item' }, legend: { bottom: 0, textStyle: { color: '#555' } },
       series: [{ type: 'pie', radius: ['45%', '70%'], data: Object.keys(devs).map(k => ({ name: devName[k] || k, value: devs[k] })) }],
     })
   } catch (e) { showError('加载失败：' + e.message) }

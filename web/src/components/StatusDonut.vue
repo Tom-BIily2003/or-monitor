@@ -9,7 +9,7 @@ function render() {
   const s = props.status || {}
   chart.setOption({
     tooltip: { trigger: 'item' },
-    legend: { bottom: 0, textStyle: { color: '#ccc' } },
+    legend: { bottom: 0, textStyle: { color: '#555' } },
     series: [{
       type: 'pie', radius: ['45%', '70%'],
       data: [
@@ -21,6 +21,6 @@ function render() {
     }],
   })
 }
-onMounted(() => { chart = echarts.init(el.value, 'dark'); render() })
+onMounted(() => { chart = echarts.init(el.value); render() })
 watch(() => props.status, render, { deep: true })
 </script>

@@ -1,17 +1,18 @@
 <template>
-  <n-config-provider :theme="darkTheme">
+  <n-config-provider :theme-overrides="themeOverrides">
     <n-message-provider>
       <n-layout has-sider style="min-height:100vh">
         <n-layout-sider bordered :width="200" content-style="padding:16px">
-          <div style="font-weight:600;font-size:18px;margin-bottom:12px">or-monitor</div>
+          <div style="font-weight:700;font-size:18px;margin-bottom:12px;color:#1677ff">or-monitor</div>
           <n-select v-model:value="siteSel" :options="siteOptions" size="small" @update:value="onSite" />
           <n-menu style="margin-top:12px" :value="menuKey" :options="menuOptions" @update:value="onMenu" />
         </n-layout-sider>
         <n-layout>
           <n-layout-header bordered style="padding:12px 24px;display:flex;gap:12px;align-items:center">
-            <span style="color:#9aa4b2">时间范围</span>
+            <span style="color:#6b7280">时间范围</span>
             <n-select v-model:value="rangeSel" :options="rangeOptions" size="small" style="width:140px" @update:value="onRange" />
             <n-date-picker v-if="rangeSel === 'custom'" v-model:value="customRange" type="daterange" size="small" clearable @update:value="onCustom" />
+            <n-button size="small" tertiary type="primary" style="margin-left:auto" @click="logout">退出登录</n-button>
           </n-layout-header>
           <n-layout-content content-style="padding:24px">
             <n-alert v-if="err" type="error" closable style="margin-bottom:16px" @close="err = ''">{{ err }}</n-alert>
@@ -25,16 +26,30 @@
 
 <script setup>
 import { ref, onMounted, provide, watch } from 'vue'
-import { darkTheme } from 'naive-ui'
 import { useRoute, useRouter } from 'vue-router'
-import { api } from './api.js'
+import { api, clearToken } from './api.js'
 import { useAppState, setSite, setRange, dayInt } from './store.js'
+
+// 宝塔风格浅色蓝主题
+const themeOverrides = {
+  common: {
+    primaryColor: '#1677ff',
+    primaryColorHover: '#4096ff',
+    primaryColorPressed: '#0958d9',
+    primaryColorSuppl: '#4096ff',
+    bodyColor: '#f0f2f5',
+    borderRadius: '8px',
+  },
+  Layout: { color: '#f0f2f5', headerColor: '#ffffff', siderColor: '#ffffff' },
+}
 
 const state = useAppState()
 const router = useRouter()
 const route = useRoute()
 const err = ref('')
 provide('showError', (m) => { err.value = m })
+
+function logout() { clearToken(); router.push('/login') }
 
 const siteSel = ref('all')
 const siteOptions = ref([{ label: '全部站点', value: 'all' }])
@@ -91,11 +106,15 @@ onMounted(async () => {
 </script>
 
 <style>
-body{margin:0;font-family:system-ui;background:#0f1115;color:#e6e6e6}
-.card{background:#171a21;border:1px solid #232833;border-radius:8px;padding:16px;margin-bottom:16px}
-table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #232833}
-button{background:#2b6cb0;color:#fff;border:0;border-radius:6px;padding:6px 12px;cursor:pointer}
-input,select{background:#0f1115;border:1px solid #232833;color:#e6e6e6;border-radius:6px;padding:6px;margin-right:6px}
-.empty{color:#6b7280;padding:24px;text-align:center}
+body{margin:0;font-family:system-ui;background:#f0f2f5;color:#1f2937}
+.card{background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:16px;margin-bottom:16px}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #eef0f3}
+th{color:#6b7280;font-weight:600}
+button{background:#1677ff;color:#fff;border:0;border-radius:6px;padding:6px 12px;cursor:pointer}
+button:hover{background:#4096ff}
+input,select{background:#fff;border:1px solid #d0d5dd;color:#1f2937;border-radius:6px;padding:6px;margin-right:6px}
+.empty{color:#9aa4b2;padding:24px;text-align:center}
 .row{display:flex;gap:16px;flex-wrap:wrap}
+h2,h3,h4{color:#1f2937}
 </style>

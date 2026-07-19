@@ -38,7 +38,7 @@ async function load() {
     const x = rows.map(r => new Date(r.ts * 1000).toLocaleString())
     chart.setOption({
       tooltip: { trigger: 'axis' },
-      legend: { data: ['当期', '前一天'], textStyle: { color: '#ccc' } },
+      legend: { data: ['当期', '前一天'], textStyle: { color: '#555' } },
       grid: { left: 56, right: 16, top: 32, bottom: 32 },
       xAxis: { type: 'category', data: x },
       yAxis: { type: 'value' },
@@ -50,7 +50,7 @@ async function load() {
   } catch (e) { /* ignore */ }
 }
 function resize() { chart && chart.resize() }
-onMounted(() => { chart = echarts.init(el.value, 'dark'); load(); window.addEventListener('resize', resize) })
+onMounted(() => { chart = echarts.init(el.value); load(); window.addEventListener('resize', resize) })
 onBeforeUnmount(() => { window.removeEventListener('resize', resize); chart && chart.dispose() })
 watch(() => [state.start, state.end, props.site], load)
 </script>

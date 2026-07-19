@@ -27,7 +27,7 @@ onMounted(async () => {
     realCnt.value = rows.reduce((a, x) => a + (x.spider_count || 0), 0)
     pendingCnt.value = rows.reduce((a, x) => a + (x.pending_count || 0), 0)
     if (spiders.value.length) {
-      const chart = echarts.init(el.value, 'dark')
+      const chart = echarts.init(el.value)
       chart.setOption({
         tooltip: {}, grid: { left: 60, right: 16, top: 16, bottom: 40 },
         xAxis: { type: 'category', data: spiders.value.map(s => s.name) },

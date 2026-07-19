@@ -32,10 +32,10 @@ function render() {
   const max = Math.max(1, ...data.map(d => d.value))
   chart.setOption({
     tooltip: { trigger: 'item' },
-    visualMap: { min: 0, max, inRange: { color: ['#1a3a5a', '#4299e1', '#f6ad55'] }, textStyle: { color: '#ccc' } },
+    visualMap: { min: 0, max, inRange: { color: ['#e8f2ff', '#79b0f5', '#1677ff'] }, textStyle: { color: '#555' } },
     series: [{ type: 'map', map: 'china', roam: true, data }],
   })
 }
-onMounted(() => { chart = echarts.init(el.value, 'dark'); render() })
+onMounted(() => { chart = echarts.init(el.value); render() })
 watch(() => props.regions, render, { deep: true })
 </script>
