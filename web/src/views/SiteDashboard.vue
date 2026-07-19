@@ -1,6 +1,13 @@
 <!-- web/src/views/SiteDashboard.vue -->
 <template>
   <div>
+    <div class="site-nav">
+      <n-button size="small" type="primary" tertiary disabled>概览</n-button>
+      <n-button size="small" secondary @click="nav('/logs')">访问明细</n-button>
+      <n-button size="small" secondary @click="nav('/errors')">错误与慢请求</n-button>
+      <n-button size="small" secondary @click="nav('/spiders')">蜘蛛分析</n-button>
+      <n-button size="small" secondary @click="nav('/visitors')">访客分析</n-button>
+    </div>
     <n-grid :cols="6" :x-gap="12" responsive="screen" style="margin-bottom:16px">
       <n-gi><MetricCard label="PV" :value="cur.pv" :prev="prev.pv" /></n-gi>
       <n-gi><MetricCard label="UV" :value="cur.uv" :prev="prev.uv" /></n-gi>
@@ -18,17 +25,11 @@
       <n-gi><n-card size="small" title="Top UA"><TopTable :items="topUa" /></n-card></n-gi>
       <n-gi><n-card size="small" title="Top Method"><TopTable :items="topMethod" /></n-card></n-gi>
     </n-grid>
-    <nav class="tabs">
-      <router-link :to="`/site/${id}/logs`">访问明细</router-link>
-      <router-link :to="`/site/${id}/errors`">错误与慢请求</router-link>
-      <router-link :to="`/site/${id}/spiders`">蜘蛛分析</router-link>
-      <router-link :to="`/site/${id}/visitors`">访客分析</router-link>
-    </nav>
   </div>
 </template>
 <script setup>
 import { ref, watch, onMounted, inject } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import MetricCard from '../components/MetricCard.vue'
 import TrendPanel from '../components/TrendPanel.vue'
 import RealtimeMini from '../components/RealtimeMini.vue'
@@ -37,11 +38,13 @@ import TopTable from '../components/TopTable.vue'
 import { api } from '../api.js'
 import { useAppState, shiftDateInt } from '../store.js'
 const route = useRoute()
+const router = useRouter()
 const state = useAppState()
 const id = ref(route.params.id)
 const cur = ref({}); const prev = ref({}); const status = ref({})
 const topUri = ref([]); const topIp = ref([]); const topUa = ref([]); const topMethod = ref([])
 const showError = inject('showError')
+function nav(suffix) { router.push(`/site/${id.value}${suffix}`) }
 async function load() {
   id.value = route.params.id
   try {
@@ -57,4 +60,6 @@ async function load() {
 onMounted(load)
 watch(() => [route.params.id, state.start, state.end], load)
 </script>
-<style scoped>.tabs{display:flex;gap:12px;margin-top:8px}.tabs a{color:#4299e1}</style>
+<style scoped>
+.site-nav { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px; }
+</style>
