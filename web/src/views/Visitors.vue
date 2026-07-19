@@ -1,4 +1,5 @@
 <template>
+  <SiteNav active="visitors" />
   <h2>访客分析 #{{ id }}</h2>
   <div class="row">
     <div class="card" style="flex:1;min-width:240px"><h4>设备（含蜘蛛/bot）</h4><div ref="devEl" style="height:220px"></div></div>
@@ -14,6 +15,7 @@ import * as echarts from 'echarts'
 import { api, today } from '../api.js'
 import TopTable from '../components/TopTable.vue'
 import GeoMap from '../components/GeoMap.vue'
+import SiteNav from '../components/SiteNav.vue'
 const id = useRoute().params.id
 const devEl = ref(null); const browsers = ref([]); const os = ref([]); const regions = ref([])
 const showError = inject('showError')

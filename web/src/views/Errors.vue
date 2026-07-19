@@ -1,4 +1,5 @@
 <template>
+  <SiteNav active="errors" />
   <h2>错误与慢请求 #{{ id }}</h2>
   <div class="card"><h3>4xx / 5xx 趋势</h3>
     <select v-model="metric"><option value="s4xx">4xx</option><option value="s5xx">5xx</option></select>
@@ -20,6 +21,7 @@
 <script setup>
 import { ref, onMounted, inject } from 'vue'
 import { useRoute } from 'vue-router'
+import SiteNav from '../components/SiteNav.vue'
 import { api, today } from '../api.js'
 import TrendChart from '../components/TrendChart.vue'
 const id = useRoute().params.id

@@ -1,4 +1,5 @@
 <template>
+  <SiteNav active="logs" />
   <h2>访问明细 #{{ id }}</h2>
   <div class="card">
     <input v-model="f.status_min" placeholder="状态码≥" style="width:90px">
@@ -21,6 +22,7 @@
 <script setup>
 import { ref, reactive, onMounted, inject } from 'vue'
 import { useRoute } from 'vue-router'
+import SiteNav from '../components/SiteNav.vue'
 import { api, today } from '../api.js'
 const id = useRoute().params.id
 const rows = ref([]); const f = reactive({ status_min: '', take_min: '', spider: '-1' })

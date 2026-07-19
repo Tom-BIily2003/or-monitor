@@ -1,4 +1,5 @@
 <template>
+  <SiteNav active="spiders" />
   <h2>蜘蛛分析 #{{ id }}</h2>
   <div class="row">
     <div class="card"><b>真蜘蛛</b><div style="font-size:24px">{{ realCnt }}</div></div>
@@ -13,6 +14,7 @@ import { ref, onMounted, inject } from 'vue'
 import { useRoute } from 'vue-router'
 import * as echarts from 'echarts'
 import { api, today } from '../api.js'
+import SiteNav from '../components/SiteNav.vue'
 const id = useRoute().params.id
 const el = ref(null); const spiders = ref([]); const realCnt = ref(0); const pendingCnt = ref(0)
 const showError = inject('showError')
