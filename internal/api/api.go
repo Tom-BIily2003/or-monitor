@@ -69,6 +69,7 @@ type LogQuery struct {
 	StartDate, EndDate int
 	StatusMin, TakeMin int
 	Spider             int
+	SpiderID           int
 	CursorTS, CursorID int64
 	Limit              int
 }
@@ -95,6 +96,7 @@ type RegionItem struct {
 	Count int64  `json:"count"`
 }
 type SpiderItem struct {
+	ID    int    `json:"id"`
 	Name  string `json:"name"`
 	Count int64  `json:"count"`
 }
@@ -342,7 +344,7 @@ func (s *ShardedServer) handleLogs(w http.ResponseWriter, r *http.Request) {
 	f := LogQuery{
 		StartDate: qInt(r, "start"), EndDate: qInt(r, "end"),
 		StatusMin: qInt(r, "status_min"), TakeMin: qInt(r, "take_min"),
-		Spider: qInt(r, "spider"), CursorTS: qI64(r, "cursor_ts"), CursorID: qI64(r, "cursor_id"),
+		Spider: qInt(r, "spider"), SpiderID: qInt(r, "spider_id"), CursorTS: qI64(r, "cursor_ts"), CursorID: qI64(r, "cursor_id"),
 		Limit: qInt(r, "limit"),
 	}
 	if f.Limit == 0 {

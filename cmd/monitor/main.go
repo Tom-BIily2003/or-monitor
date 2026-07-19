@@ -121,7 +121,7 @@ func (q queryAdapter) Logs(site int64, f api.LogQuery) []api.LogItem {
 	d0, _ := dayBounds(q.loc, f.StartDate)
 	_, d1 := dayBounds(q.loc, f.EndDate)
 	rows := detailquery.LogsMerged(q.mgr.DetailsForRange(site, d0, d1), detaildb.LogFilter{
-		Day0: d0, Day1: d1, StatusMin: f.StatusMin, TakeMin: f.TakeMin, SpiderState: f.Spider,
+		Day0: d0, Day1: d1, StatusMin: f.StatusMin, TakeMin: f.TakeMin, SpiderState: f.Spider, SpiderID: f.SpiderID,
 		CursorTS: f.CursorTS, CursorID: f.CursorID, Limit: f.Limit,
 	})
 	out := make([]api.LogItem, len(rows))
@@ -160,7 +160,7 @@ func (q queryAdapter) Spiders(site int64, startDate, endDate int) ([]api.SpiderI
 	ss, approx := detailquery.SpiderMerged(q.mgr.DetailsForRange(site, d0, d1), d0, d1)
 	out := make([]api.SpiderItem, 0, len(ss))
 	for _, s := range ss {
-		out = append(out, api.SpiderItem{Name: q.rules.NameByID(s.SpiderID), Count: s.Count})
+		out = append(out, api.SpiderItem{ID: s.SpiderID, Name: q.rules.NameByID(s.SpiderID), Count: s.Count})
 	}
 	return out, approx
 }

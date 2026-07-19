@@ -67,6 +67,7 @@ type LogFilter struct {
 	StatusMin, StatusMax int
 	TakeMin              int
 	SpiderState          int // -1=全部
+	SpiderID             int // 0=不过滤;>0 仅该蜘蛛
 	CursorTS, CursorID   int64
 	Limit                int
 }
@@ -104,6 +105,10 @@ func (d *DB) Logs(f LogFilter) ([]LogRow, error) {
 	if f.SpiderState >= 0 {
 		q += ` AND a.spider_state=?`
 		args = append(args, f.SpiderState)
+	}
+	if f.SpiderID > 0 {
+		q += ` AND a.spider_id=?`
+		args = append(args, f.SpiderID)
 	}
 	if f.CursorTS > 0 {
 		q += ` AND (a.ts<? OR (a.ts=? AND a.id<?))`
