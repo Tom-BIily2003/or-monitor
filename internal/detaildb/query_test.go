@@ -32,6 +32,38 @@ func TestTopNURI(t *testing.T) {
 	}
 }
 
+func TestLogsFilterBySpiderID(t *testing.T) {
+	d, err := Open(filepath.Join(t.TempDir(), "2026-07.db"), DictLimits{URI: 1000, UA: 1000, Referer: 1000, IP: 1000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { d.Close() })
+	base := int64(1752710400)
+	d.Write([]Row{
+		{TS: base + 1, IP: "66.249.66.1", URI: "/a", UA: "Googlebot", Status: 200, SpiderState: 1, SpiderID: 2},
+		{TS: base + 2, IP: "66.249.66.2", URI: "/b", UA: "Googlebot", Status: 200, SpiderState: 1, SpiderID: 2},
+		{TS: base + 3, IP: "111.7.0.1", URI: "/c", UA: "Baiduspider", Status: 200, SpiderState: 1, SpiderID: 5},
+		{TS: base + 4, IP: "1.1.1.1", URI: "/d", UA: "Chrome", Status: 200, SpiderState: 0, SpiderID: 0},
+	})
+	rows, err := d.Logs(LogFilter{Day0: base, Day1: base + 86400, SpiderState: -1, SpiderID: 2, Limit: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 2 {
+		t.Fatalf("spider_id=2 want 2 got %d", len(rows))
+	}
+	for _, r := range rows {
+		if r.URI != "/a" && r.URI != "/b" {
+			t.Fatalf("非该蜘蛛记录混入: %+v", r)
+		}
+	}
+	// 不过滤(SpiderID=0)应返回全部 4 条
+	all, _ := d.Logs(LogFilter{Day0: base, Day1: base + 86400, SpiderState: -1, SpiderID: 0, Limit: 10})
+	if len(all) != 4 {
+		t.Fatalf("不过滤 want 4 got %d", len(all))
+	}
+}
+
 func TestLogsFilterStatusAndSlow(t *testing.T) {
 	d := seed(t)
 	rows, err := d.Logs(LogFilter{Day0: 1752710400, Day1: 1752710400 + 86400, StatusMin: 400, StatusMax: 599, SpiderState: -1, Limit: 10})

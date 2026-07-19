@@ -24,8 +24,8 @@ func TestQueryUVRangeMergesDays(t *testing.T) {
 	}
 	defer st.Close()
 	// 20260717: a,b,c ; 20260718: b,c,d → 并集 {a,b,c,d}=4
-	st.WriteDailyCounts(20260717, DailyCounts{Requests: 3, PV: 3}, sketchOf("a", "b", "c"), false)
-	st.WriteDailyCounts(20260718, DailyCounts{Requests: 3, PV: 3}, sketchOf("b", "c", "d"), false)
+	st.WriteDailyCounts(20260717, DailyCounts{Requests: 3, PV: 3}, sketchOf("a", "b", "c"), nil, false)
+	st.WriteDailyCounts(20260718, DailyCounts{Requests: 3, PV: 3}, sketchOf("b", "c", "d"), nil, false)
 	uv, err := st.QueryUVRange(20260717, 20260718)
 	if err != nil {
 		t.Fatal(err)
@@ -42,7 +42,7 @@ func TestWriteDailyCountsReadback(t *testing.T) {
 	if c.PV+c.SpiderCount+c.PendingCount+c.BotCount != c.Requests {
 		t.Fatal("test fixture identity broken")
 	}
-	st.WriteDailyCounts(20260717, c, nil, false)
+	st.WriteDailyCounts(20260717, c, nil, nil, false)
 	got, err := st.readDailyForTest(20260717)
 	if err != nil {
 		t.Fatal(err)
@@ -55,7 +55,7 @@ func TestWriteDailyCountsReadback(t *testing.T) {
 func TestWriteDailyDegradedSetsFlag(t *testing.T) {
 	st, _ := Open(filepath.Join(t.TempDir(), "stats.db"))
 	defer st.Close()
-	st.WriteDailyCounts(20260717, DailyCounts{Requests: 1}, nil, true)
+	st.WriteDailyCounts(20260717, DailyCounts{Requests: 1}, nil, nil, true)
 	if q := st.qualityFlagForTest(20260717); q != 1 {
 		t.Fatalf("quality_flag want 1 got %d", q)
 	}

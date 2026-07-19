@@ -66,11 +66,12 @@ type TopItem struct {
 	Count int64  `json:"count"`
 }
 type LogQuery struct {
-	StartDate, EndDate   int
-	StatusMin, TakeMin   int
-	Spider               int
-	CursorTS, CursorID   int64
-	Limit                int
+	StartDate, EndDate int
+	StatusMin, TakeMin int
+	Spider             int
+	SpiderID           int
+	CursorTS, CursorID int64
+	Limit              int
 }
 type LogItem struct {
 	ID          int64  `json:"id"`
@@ -95,13 +96,48 @@ type RegionItem struct {
 	Count int64  `json:"count"`
 }
 type SpiderItem struct {
+	ID    int    `json:"id"`
 	Name  string `json:"name"`
 	Count int64  `json:"count"`
 }
-type RealtimePoint struct {
-	TS       int64 `json:"ts"`
-	Requests int64 `json:"requests"`
-	Bytes    int64 `json:"bytes"`
+type RealtimeSecond struct {
+	TS        int64 `json:"ts"`
+	Requests  int64 `json:"requests"`
+	QPS       int64 `json:"qps"`
+	AvgTakeMs int64 `json:"avg_take_ms"`
+	UpBytes   int64 `json:"up_bytes"`
+	DownBytes int64 `json:"down_bytes"`
+}
+type RealtimeMinute struct {
+	TS    int64 `json:"ts"`
+	Users int64 `json:"users"`
+}
+type RealtimeActive struct {
+	Minutes []RealtimeMinute `json:"minutes"`
+	Total   int64            `json:"total"`
+}
+type RealtimeView struct {
+	Seconds   []RealtimeSecond `json:"seconds"`
+	Active10m RealtimeActive   `json:"active_10m"`
+}
+type SummaryView struct {
+	PV          int64 `json:"pv"`
+	UV          int64 `json:"uv"`
+	IP          int64 `json:"ip"`
+	Requests    int64 `json:"requests"`
+	Bytes       int64 `json:"bytes"`
+	Spider      int64 `json:"spider"`
+	Approximate bool  `json:"approximate"`
+}
+type SiteRankItem struct {
+	ID       int64  `json:"id"`
+	Host     string `json:"host"`
+	PV       int64  `json:"pv"`
+	UV       int64  `json:"uv"`
+	IP       int64  `json:"ip"`
+	Requests int64  `json:"requests"`
+	Bytes    int64  `json:"bytes"`
+	Spider   int64  `json:"spider"`
 }
 type SiteView struct {
 	ID     int64  `json:"id"`
@@ -123,9 +159,11 @@ type QuerySvc interface {
 	Regions(site int64, startDate, endDate, limit int) ([]RegionItem, bool)
 	Spiders(site int64, startDate, endDate int) ([]SpiderItem, bool)
 	Status(site int64, startDate, endDate int) (map[string]int64, bool)
-	Realtime(site int64) []RealtimePoint
-	TrendSite(site int64, s, e int) ([]aggregate.MinuteRow, error)
+	Realtime(site int64) RealtimeView
+	TrendSite(site int64, granularity string, startDate, endDate int) ([]aggregate.TrendRow, bool, error)
 	UVRange(site int64, s, e int) uint64
+	Summary(site int64, startDate, endDate int) SummaryView
+	SitesRank(metric string, startDate, endDate int, order string, limit int) []SiteRankItem
 }
 type SiteSvc interface {
 	List(status int) []SiteView
@@ -162,8 +200,11 @@ type ShardedServer struct {
 
 func NewSharded(d Deps) *ShardedServer { return &ShardedServer{d: d} }
 
-func qInt(r *http.Request, k string) int  { n, _ := strconv.Atoi(r.URL.Query().Get(k)); return n }
-func qI64(r *http.Request, k string) int64 { n, _ := strconv.ParseInt(r.URL.Query().Get(k), 10, 64); return n }
+func qInt(r *http.Request, k string) int { n, _ := strconv.Atoi(r.URL.Query().Get(k)); return n }
+func qI64(r *http.Request, k string) int64 {
+	n, _ := strconv.ParseInt(r.URL.Query().Get(k), 10, 64)
+	return n
+}
 
 func (s *ShardedServer) Handler() http.Handler {
 	root := http.NewServeMux()
@@ -176,6 +217,8 @@ func (s *ShardedServer) Handler() http.Handler {
 	api.HandleFunc("/api/v1/system/status", s.handleStatus)
 	api.HandleFunc("/api/v1/realtime", s.handleRealtime)
 	api.HandleFunc("/api/v1/stats/trend", s.handleTrend)
+	api.HandleFunc("/api/v1/stats/summary", s.handleSummary)
+	api.HandleFunc("/api/v1/sites/rank", s.handleSitesRank)
 	api.HandleFunc("/api/v1/stats/uv", s.handleUV)
 	api.HandleFunc("/api/v1/stats/top", s.handleTop)
 	api.HandleFunc("/api/v1/stats/status", s.handleStatusDist)
@@ -197,7 +240,9 @@ func (s *ShardedServer) Handler() http.Handler {
 }
 
 func (s *ShardedServer) handleLogin(w http.ResponseWriter, r *http.Request) {
-	var body struct{ Password string `json:"password"` }
+	var body struct {
+		Password string `json:"password"`
+	}
 	json.NewDecoder(r.Body).Decode(&body)
 	tok, ok := s.d.Auth.Login(body.Password)
 	if !ok {
@@ -222,16 +267,37 @@ func (s *ShardedServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *ShardedServer) handleRealtime(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, map[string]any{"scope": "global", "points": s.d.Query.Realtime(qI64(r, "site"))})
+	writeJSON(w, s.d.Query.Realtime(qI64(r, "site")))
 }
 
 func (s *ShardedServer) handleTrend(w http.ResponseWriter, r *http.Request) {
-	rows, err := s.d.Query.TrendSite(qI64(r, "site"), qInt(r, "start"), qInt(r, "end"))
+	gran := r.URL.Query().Get("granularity")
+	if gran == "" {
+		gran = "minute"
+	}
+	rows, approx, err := s.d.Query.TrendSite(qI64(r, "site"), gran, qInt(r, "start"), qInt(r, "end"))
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	writeJSON(w, map[string]any{"rows": rows})
+	writeJSON(w, map[string]any{"rows": rows, "approximate": approx})
+}
+
+func (s *ShardedServer) handleSummary(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, s.d.Query.Summary(qI64(r, "site"), qInt(r, "start"), qInt(r, "end")))
+}
+
+func (s *ShardedServer) handleSitesRank(w http.ResponseWriter, r *http.Request) {
+	metric := r.URL.Query().Get("metric")
+	if metric == "" {
+		metric = "pv"
+	}
+	order := r.URL.Query().Get("order")
+	if order == "" {
+		order = "desc"
+	}
+	items := s.d.Query.SitesRank(metric, qInt(r, "start"), qInt(r, "end"), order, qInt(r, "limit"))
+	writeJSON(w, map[string]any{"sites": items, "approximate": false})
 }
 
 func (s *ShardedServer) handleUV(w http.ResponseWriter, r *http.Request) {
@@ -278,7 +344,7 @@ func (s *ShardedServer) handleLogs(w http.ResponseWriter, r *http.Request) {
 	f := LogQuery{
 		StartDate: qInt(r, "start"), EndDate: qInt(r, "end"),
 		StatusMin: qInt(r, "status_min"), TakeMin: qInt(r, "take_min"),
-		Spider: qInt(r, "spider"), CursorTS: qI64(r, "cursor_ts"), CursorID: qI64(r, "cursor_id"),
+		Spider: qInt(r, "spider"), SpiderID: qInt(r, "spider_id"), CursorTS: qI64(r, "cursor_ts"), CursorID: qI64(r, "cursor_id"),
 		Limit: qInt(r, "limit"),
 	}
 	if f.Limit == 0 {

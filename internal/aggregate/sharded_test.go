@@ -34,7 +34,7 @@ func TestShardedRoutesAndRollup(t *testing.T) {
 		lastHourUV = uv
 		mu.Unlock()
 	})
-	s.OnDay(func(site int64, date int, uvHLL []byte) {
+	s.OnDay(func(site int64, date int, uvHLL, ipHLL []byte) {
 		mu.Lock()
 		dayFires++
 		lastDayBytes = len(uvHLL)

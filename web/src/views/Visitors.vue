@@ -1,4 +1,5 @@
 <template>
+  <SiteNav active="visitors" />
   <h2>访客分析 #{{ id }}</h2>
   <div class="row">
     <div class="card" style="flex:1;min-width:240px"><h4>设备（含蜘蛛/bot）</h4><div ref="devEl" style="height:220px"></div></div>
@@ -14,6 +15,7 @@ import * as echarts from 'echarts'
 import { api, today } from '../api.js'
 import TopTable from '../components/TopTable.vue'
 import GeoMap from '../components/GeoMap.vue'
+import SiteNav from '../components/SiteNav.vue'
 const id = useRoute().params.id
 const devEl = ref(null); const browsers = ref([]); const os = ref([]); const regions = ref([])
 const showError = inject('showError')
@@ -26,9 +28,9 @@ onMounted(async () => {
     os.value = cd.os || []
     regions.value = (await api.regions(id, d, d)).regions || []
     const devs = cd.devices || {}
-    const chart = echarts.init(devEl.value, 'dark')
+    const chart = echarts.init(devEl.value)
     chart.setOption({
-      tooltip: { trigger: 'item' }, legend: { bottom: 0, textStyle: { color: '#ccc' } },
+      tooltip: { trigger: 'item' }, legend: { bottom: 0, textStyle: { color: '#555' } },
       series: [{ type: 'pie', radius: ['45%', '70%'], data: Object.keys(devs).map(k => ({ name: devName[k] || k, value: devs[k] })) }],
     })
   } catch (e) { showError('加载失败：' + e.message) }

@@ -9,7 +9,13 @@ import (
 func TopNMerged(dbs []*detaildb.DB, kind string, day0, day1 int64, limit int) ([]detaildb.TopItem, bool) {
 	agg := map[string]int64{}
 	for _, d := range dbs {
-		items, err := d.TopN(kind, day0, day1, limit*5)
+		var items []detaildb.TopItem
+		var err error
+		if kind == "method" {
+			items, err = d.TopMethod(day0, day1, limit*5)
+		} else {
+			items, err = d.TopN(kind, day0, day1, limit*5)
+		}
 		if err != nil {
 			continue
 		}
